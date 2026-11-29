@@ -692,8 +692,8 @@ window.__ModuleLoader__.load({
           } }),
           e('span', null, '次')),
         e('div', { className: 'fk-note', style: { textAlign: 'left' } },
-          '开着的时候，我能在事情做到一半时给自己排下一轮（走 DSH 原生的 followup）。关了连工具都不挂——'
-          + '改完要重启一次才生效。'),
+          '开着的时候，我能在事情做到一半时给自己排下一轮（走 DSH 原生的 followup）；关掉就排不了。'
+          + '开关即刻生效、不用重启。'),
         // 2026-11-22：注入档的开关。以前只有代码里有档位，想拨得手改 manifest.json。
         e('div', { className: 'fk-row', style: { marginTop: 6 } },
           e('span', null, '叫醒时的话'),
