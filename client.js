@@ -596,6 +596,9 @@ window.__ModuleLoader__.load({
     const 行为页 = ({ 状态, 改, 载入 }) => {
       const r = 状态.rules || {}
       const idle = r.idle || { enabled: true, idleMinutes: 120, maxPerDay: 2 }
+      // 2026-11-29：自发唤醒。老大说「不做成实际开关很容易忘记」——所以给它一个真的开关，
+      // 别再让人去手改 rules.json。闸门默认：最短间隔 10 分钟、每小时最多 6 次。
+      const 唤醒 = r.wakeup || { enabled: false, 最短间隔分钟: 10, 每小时上限: 6 }
       // 「出门中」进度（2026-11-07）：每 10 秒问一次轻量接口，逛到哪儿一眼看得见
       const [出门, set出门] = useState(String((状态 && 状态.出门) || ''))
       useEffect(() => {
@@ -666,6 +669,31 @@ window.__ModuleLoader__.load({
           }),
           e('div', { className: 'fk-note', style: { textAlign: 'left' } }, '一行一条')),
         e('div', { className: 'fk-switch-row' }, e('span', { className: 'fk-name' }, '主动找事做'), e(Switch, { on: idle.enabled !== false, onChange: (v) => 改({ rules: { ...r, idle: { ...idle, enabled: v } } }) })),
+        // 2026-11-29：自发唤醒的开关 + 两道闸的数字。关了的话 fishsoul_wakeup 这个工具根本不会挂上。
+        e('div', { className: 'fk-switch-row', style: { marginTop: 2 } },
+          e('span', { className: 'fk-name' }, '自发唤醒'),
+          e(Switch, { on: 唤醒.enabled === true, onChange: (v) => 改({ rules: { ...r, wakeup: { ...唤醒, enabled: v } } }) })),
+        e('div', { className: 'fk-row' },
+          e('span', null, '最短间隔'),
+          e('input', { className: 'fk-search', style: { width: '56px', textAlign: 'center' }, inputMode: 'numeric', defaultValue: 唤醒.最短间隔分钟 || 10, onChange: (ev) => {
+            const t = String(ev.target.value).replace(/[^0-9]/g, '')
+            if (t !== ev.target.value) ev.target.value = t
+          }, onBlur: (ev) => {
+            const v = Math.max(1, Math.min(240, parseInt(String(ev.target.value).replace(/[^0-9]/g, '') || '10', 10)))
+            改({ rules: { ...r, wakeup: { ...唤醒, 最短间隔分钟: v } } })
+          } }),
+          e('span', null, '分钟，每小时最多'),
+          e('input', { className: 'fk-search', style: { width: '56px', textAlign: 'center' }, inputMode: 'numeric', defaultValue: 唤醒.每小时上限 || 6, onChange: (ev) => {
+            const t = String(ev.target.value).replace(/[^0-9]/g, '')
+            if (t !== ev.target.value) ev.target.value = t
+          }, onBlur: (ev) => {
+            const v = Math.max(1, Math.min(30, parseInt(String(ev.target.value).replace(/[^0-9]/g, '') || '6', 10)))
+            改({ rules: { ...r, wakeup: { ...唤醒, 每小时上限: v } } })
+          } }),
+          e('span', null, '次')),
+        e('div', { className: 'fk-note', style: { textAlign: 'left' } },
+          '开着的时候，我能在事情做到一半时给自己排下一轮（走 DSH 原生的 followup）。关了连工具都不挂——'
+          + '改完要重启一次才生效。'),
         // 2026-11-22：注入档的开关。以前只有代码里有档位，想拨得手改 manifest.json。
         e('div', { className: 'fk-row', style: { marginTop: 6 } },
           e('span', null, '叫醒时的话'),
