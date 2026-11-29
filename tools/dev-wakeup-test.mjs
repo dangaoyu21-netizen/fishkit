@@ -2,7 +2,7 @@
 // 跑法：node plugins/dsh-fishkit-dev/tools/dev-wakeup-test.mjs
 
 import assert from 'node:assert/strict'
-import { 默认, 读设置, 能排, 收拾记录 } from '../lib/wakeup.js'
+import { 默认, 读设置, 能排, 收拾记录, 拼唤醒文本 } from '../lib/wakeup.js'
 
 const 说 = (s) => process.stdout.write(s + '\n')
 let 过 = 0
@@ -113,6 +113,27 @@ const 查源码 = (文件名) => {
 查('index.js 里的 followup 都带 source', () => {
   const 缺 = 查源码('index.js')
   assert.deepEqual(缺, [], '这几行附近的 followup 没带 source：' + 缺.join(','))
+})
+
+说('== 前缀可自定义（2026-11-29）==')
+查('默认前缀就是「（你自己排的下一轮）」', () => {
+  assert.equal(默认.前缀, '（你自己排的下一轮）')
+  assert.equal(读设置(undefined).前缀, 默认.前缀)
+})
+查('自定义的前缀读得出来，两头空格会去掉', () => {
+  assert.equal(读设置({ 前缀: '  【自己安排】  ' }).前缀, '【自己安排】')
+})
+查('前缀留空 / 写成别的类型 → 回默认（别让消息没有开场白）', () => {
+  assert.equal(读设置({ 前缀: '   ' }).前缀, 默认.前缀)
+  assert.equal(读设置({ 前缀: 123 }).前缀, 默认.前缀)
+})
+查('拼文本：有话说就加一句，没话说只有前缀', () => {
+  assert.equal(拼唤醒文本({ 前缀: '【自己安排】' }, '接着读论文'), '【自己安排】：接着读论文')
+  assert.equal(拼唤醒文本({ 前缀: '【自己安排】' }, ''), '【自己安排】')
+  assert.equal(拼唤醒文本({ 前缀: '【自己安排】' }, '   '), '【自己安排】')
+})
+查('拼文本：没设前缀时用默认', () => {
+  assert.equal(拼唤醒文本({}, '再来一轮'), '（你自己排的下一轮）：再来一轮')
 })
 
 说('')

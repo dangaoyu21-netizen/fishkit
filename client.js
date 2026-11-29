@@ -691,6 +691,18 @@ window.__ModuleLoader__.load({
             改({ rules: { ...r, wakeup: { ...唤醒, 每小时上限: v } } })
           } }),
           e('span', null, '次')),
+        // 2026-11-29：前缀可自定义。自唤醒那条会以「用户消息」出现在对话里，开场白得让人看得懂。
+        e('div', { className: 'fk-row' },
+          e('span', null, '前缀'),
+          e('input', {
+            className: 'fk-search',
+            style: { flex: 1, minWidth: 200 },
+            defaultValue: 唤醒.前缀 || '（你自己排的下一轮）',
+            onBlur: (ev) => {
+              const v = String(ev.target.value || '').trim() || '（你自己排的下一轮）'
+              改({ rules: { ...r, wakeup: { ...唤醒, 前缀: v } } })
+            },
+          })),
         e('div', { className: 'fk-note', style: { textAlign: 'left' } },
           '开着的时候，我能在事情做到一半时给自己排下一轮（走 DSH 原生的 followup）；关掉就排不了。'
           + '开关即刻生效、不用重启。'),
