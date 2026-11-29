@@ -73,5 +73,48 @@ const 开 = { enabled: true, 最短间隔分钟: 10, 每小时上限: 6 }
   assert.deepEqual(收拾记录([], 现在), [])
 })
 
+// ── 2026-11-29 加：塞消息必须带 source ──
+//
+// 起因：自唤醒漏了 `source` 字段，DSH 的 v4 格式要求每条消息都有
+// 「producer-owned source kind」。少这一个字段，整个会话日志就变成
+// 「stored log is corrupt」——打不开（真出过，会话 8b73cb02 差点报废）。
+//
+// 这条用静态检查：源码里每个 agent.followup( 后面几行必须有 source: { kind:
+import { readFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const 这里 = dirname(fileURLToPath(import.meta.url))
+const lib目录 = join(这里, '..', 'lib')
+
+const 查源码 = (文件名) => {
+  const 文 = readFileSync(join(lib目录, 文件名), 'utf8')
+  const 行们 = 文.split('\n')
+  const 缺 = []
+  for (let i = 0; i < 行们.length; i++) {
+    if (!/followup\(\s*\{?\s*$/.test(行们[i].trim()) && !/followup\(\{/.test(行们[i])) {
+      // 只看真正的调用行；注释里提到 followup 的不算
+      if (!/agent\.followup\(/.test(行们[i])) continue
+    }
+    if (!/agent\.followup\(/.test(行们[i])) continue
+    // 往后 12 行里找 source
+    const 片 = 行们.slice(i, i + 12).join('\n')
+    if (!/source\s*:\s*\{\s*kind\s*:/.test(片)) 缺.push(i + 1)
+  }
+  return 缺
+}
+
+说('')
+说('== 每个 followup 都得带 source（2026-11-29 加）==')
+查('soul.js 里的 followup 都带 source', () => {
+  const 缺 = 查源码('soul.js')
+  assert.deepEqual(缺, [], '这几行附近的 followup 没带 source：' + 缺.join(','))
+})
+查('index.js 里的 followup 都带 source', () => {
+  const 缺 = 查源码('index.js')
+  assert.deepEqual(缺, [], '这几行附近的 followup 没带 source：' + 缺.join(','))
+})
+
 说('')
 说(process.exitCode ? '✗ 有没过的' : '✅ 全过（' + 过 + ' 项）')
+
