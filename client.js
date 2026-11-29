@@ -534,7 +534,14 @@ window.__ModuleLoader__.load({
           e('div', { className: 'fk-switch-row' },
             e('span', { className: 'fk-name' }, '只回 QQ 唤醒'),
             e(Switch, { on: 通道配.只回QQ唤醒 !== false, onChange: (v) => 调设置({ 只回QQ唤醒: v }) })),
-          e('div', { className: 'fk-note', style: { textAlign: 'left' } }, '开着就只在 QQ 叫醒的轮次里回。')),
+          e('div', { className: 'fk-note', style: { textAlign: 'left' } }, '开着就只在 QQ 叫醒的轮次里回。'),
+          // 2026-11-28：群消息只要唤醒。开着就不把群内容转进会话，只发一句「群 X 在叫你」，
+          // 内容由分身下去看——这是分层的第一步。
+          e('div', { className: 'fk-switch-row' },
+            e('span', { className: 'fk-name' }, '群消息只要唤醒'),
+            e(Switch, { on: 通道配.群模式 === '唤醒', onChange: (v) => 调设置({ 群模式: v ? '唤醒' : '内容' }) })),
+          e('div', { className: 'fk-note', style: { textAlign: 'left' } },
+            '开着：群里叫我只发一句「有事」，内容不进来（派分身下去看）。关着：跟以前一样把内容转进来。')),
         // 绑定：谁 / 群 对到哪间会话
         e('div', { className: 'fk-card' },
           e('div', { className: 'fk-row' },

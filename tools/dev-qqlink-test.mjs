@@ -2,7 +2,7 @@
 // 跑法：node plugins/dsh-fishkit-dev/tools/dev-qqlink-test.mjs
 
 import assert from 'node:assert/strict'
-import { 抽文字, 抽内容, 拼成话, 读私聊事件, 读群消息, 找会话, 找群会话, 有艾特我, 含关键字, 建通道, 绑定转文本, 文本转绑定, 默认WS } from '../lib/qqlink.js'
+import { 抽文字, 抽内容, 拼成话, 读私聊事件, 读群消息, 找会话, 找群会话, 有艾特我, 含关键字, 建通道, 建群规矩, 绑定转文本, 文本转绑定, 默认WS } from '../lib/qqlink.js'
 
 const 说 = (s) => process.stdout.write(s + '\n')
 /** 群消息现在要攒几秒才送，测试里用短窗口 + 等一下 */
@@ -229,6 +229,128 @@ await 歇()
 查('窗口里没叫我的也放进去，还带了提示', () => {
   assert.equal(门槛送.length, 2, '送进去 ' + 门槛送.length + ' 条')
   assert.ok(门槛送[1].includes('没 @ 你'), 门槛送[1])
+})
+
+说('== 群规矩：只数次数，不替我哈气（2026-11-28）==')
+{
+  const 规 = 建群规矩({ 提一嘴: 3 })
+  const 一 = 规.理(123, 9, '刷屏的话')
+  const 二 = 规.理(123, 9, '刷屏的话')
+  const 三 = 规.理(123, 9, '刷屏的话')
+  查('第一次不提', () => { assert.equal(一.提一句, false) })
+  查('第二次不提', () => { assert.equal(二.提一句, false) })
+  查('第三次提一句', () => { assert.equal(三.提一句, true) })
+  查('提了也照样收（不再自动不理）', () => { assert.equal(三.动作, '收') })
+  查('次数数对了', () => { assert.equal(三.次数, 3) })
+  const 换 = 规.理(123, 9, '换了一句话')
+  查('换了句话就重新数', () => { assert.equal(换.次数, 1); assert.equal(换.提一句, false) })
+  const 敏 = 规.理(123, 9, '聊聊台湾的事')
+  查('敏感的还是硬拦', () => { assert.equal(敏.动作, '不理'); assert.equal(敏.原因, '敏感') })
+  const 清 = 规.理(123, 10, '刷屏的话')
+  查('换个人是另一本账', () => { assert.equal(清.次数, 1) })
+}
+
+说('== 唤醒模式：只发「有事」，不拉内容（2026-11-28）==')
+const 唤醒送 = []
+const 唤醒日志 = []
+const 通道W = 建通道({
+  读配置: () => ({ 群模式: '唤醒', 绑定: [{ 类型: '群', 号码: '123', 会话: 'session-g' }] }),
+  记账: (t) => 唤醒日志.push(t),
+  送话: async (会话, 文字) => { 唤醒送.push({ 会话, 文字 }) },
+  自己号: () => 3968799683,
+  群缓冲毫秒: 20,
+  群目录: 'X:\\groups',
+})
+await 通道W.收事件({
+  post_type: 'message', message_type: 'group', group_id: 123, user_id: 9, sender: { nickname: '小明' },
+  message: [{ type: 'at', data: { qq: '3968799683' } }, { type: 'text', data: { text: ' 你看这个' } }],
+})
+await 歇()
+查('只送了一条', () => { assert.equal(唤醒送.length, 1) })
+查('送到绑定的会话', () => { assert.equal(唤醒送[0].会话, 'session-g') })
+查('唤醒里带着群号', () => { assert.ok(唤醒送[0].文字.includes('123'), 唤醒送[0].文字) })
+查('唤醒里写着这层规则的路径（进层必读）', () => {
+  assert.ok(唤醒送[0].文字.includes('X:\\groups\\群聊层规则.md'), 唤醒送[0].文字)
+})
+查('唤醒里写着这个群规则的路径（接入前读）', () => {
+  assert.ok(唤醒送[0].文字.includes('X:\\groups\\规则_123.md'), 唤醒送[0].文字)
+})
+查('@ 我的标成「按 QQ 号判的」（准）', () => {
+  assert.ok(唤醒送[0].文字.includes('按 QQ 号判的'), 唤醒送[0].文字)
+})
+
+// 2026-11-28：群里同名的一多，「提到名字」不等于叫我。关键字那档要标成「可能」。
+const 提名送 = []
+const 通道K = 建通道({
+  读配置: () => ({ 群模式: '唤醒', 绑定: [{ 类型: '群', 号码: '123', 会话: 'session-g' }] }),
+  取关键字: () => ['小肥鱼'],
+  记账: () => {},
+  送话: async (会话, 文字) => { 提名送.push(文字) },
+  自己号: () => 3968799683,
+  群缓冲毫秒: 20,
+})
+await 通道K.收事件({
+  post_type: 'message', message_type: 'group', group_id: 123, user_id: 9, sender: { nickname: '另一个小肥鱼' },
+  message: [{ type: 'text', data: { text: '小肥鱼今天去哪了' } }],
+})
+await 歇()
+查('只提到名字**不叫醒**了（2026-11-28 改）：同名一多，按昵称判只会吵', () => {
+  assert.equal(提名送.length, 0, '不该叫醒，实际送了 ' + 提名送.length + ' 条')
+})
+
+// 冷却：同一个群连着 @ 两次，一段时间里只叫醒一次
+const 冷却送 = []
+const 通道L = 建通道({
+  读配置: () => ({ 群模式: '唤醒', 绑定: [{ 类型: '群', 号码: '123', 会话: 'session-g' }] }),
+  记账: () => {},
+  送话: async (会话, 文字) => { 冷却送.push(文字) },
+  自己号: () => 3968799683,
+  群缓冲毫秒: 10,
+  唤醒冷却毫秒: 60000,
+})
+const 一条艾特 = (话) => ({
+  post_type: 'message', message_type: 'group', group_id: 123, user_id: 9, sender: { nickname: '某人' },
+  message: [{ type: 'at', data: { qq: '3968799683' } }, { type: 'text', data: { text: 话 } }],
+})
+await 通道L.收事件(一条艾特('在吗'))
+await 歇()
+await 通道L.收事件(一条艾特('在不在'))
+await 歇()
+查('同一个群连着 @，冷却里只叫醒一次', () => {
+  assert.equal(冷却送.length, 1, '实际送了 ' + 冷却送.length + ' 条')
+})
+查('唤醒里没有群消息原文', () => { assert.ok(!唤醒送[0].文字.includes('你看这个'), 唤醒送[0].文字) })
+查('唤醒里也没带发言人昵称', () => { assert.ok(!唤醒送[0].文字.includes('小明'), 唤醒送[0].文字) })
+查('日志说了只发唤醒', () => { assert.ok(唤醒日志.some((x) => x.includes('只发唤醒')), 唤醒日志.join(' | ')) })
+
+const 唤醒送2 = []
+const 通道W2 = 建通道({
+  读配置: () => ({ 群模式: '唤醒', 绑定: [{ 类型: '群', 号码: '123', 会话: 'session-g' }] }),
+  记账: () => {},
+  送话: async (会话, 文字) => { 唤醒送2.push({ 会话, 文字 }) },
+  自己号: () => 3968799683,
+  群缓冲毫秒: 20,
+})
+await 通道W2.收事件({ post_type: 'message', message_type: 'group', group_id: 123, user_id: 9, message: [{ type: 'text', data: { text: '今天好热' } }] })
+await 歇()
+查('没叫我的，唤醒模式也不叫', () => { assert.equal(唤醒送2.length, 0) })
+
+const 默认送 = []
+const 通道D = 建通道({
+  读配置: () => ({ 绑定: [{ 类型: '群', 号码: '123', 会话: 'session-g' }] }), // 没配 群模式
+  记账: () => {},
+  送话: async (会话, 文字) => { 默认送.push(文字) },
+  自己号: () => 3968799683,
+  群缓冲毫秒: 20,
+})
+await 通道D.收事件({
+  post_type: 'message', message_type: 'group', group_id: 123, user_id: 9, sender: { nickname: '小明' },
+  message: [{ type: 'at', data: { qq: '3968799683' } }, { type: 'text', data: { text: ' 你看这个' } }],
+})
+await 歇()
+查('不配群模式时还是老样子（带内容）', () => {
+  assert.equal(默认送.length, 1)
+  assert.ok(默认送[0].includes('你看这个'), 默认送[0])
 })
 
 说('')
